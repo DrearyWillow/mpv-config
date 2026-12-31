@@ -24,7 +24,7 @@ local function skip_calc(duration,chapter_count)
     local end_time
     local skipped_time = 0
     for i=0,chapter_count-1 do
-        local title = mp.get_property('chapter-list/'..tostring(i)..'/title')
+        local title = mp.get_property('chapter-list/'..tostring(i)..'/title') or ""
         for k , skipped in pairs(o.skipped_chapters) do
             if string.match(title,skipped) then
                 msg.info("Skipped chapter match: "..skipped.." and "..title)
@@ -33,6 +33,8 @@ local function skip_calc(duration,chapter_count)
                 end
                 local start_time = tonumber(mp.get_property('chapter-list/'..tostring(i)..'/time'))
                 skipped_time = skipped_time + (end_time - start_time)
+                -- only count a chapter once, even if several patterns match it
+                break
             end
         end
     end
@@ -57,6 +59,10 @@ local function time_remaining(toggle)
         local duration = tonumber(mp.get_property('duration'))
         local time_remaining = tonumber(mp.get_property('time-remaining'))
         local chapter_count = tonumber(mp.get_property('chapter-list/count'))
+        if not duration or not time_remaining then
+            mp.osd_message("Time remaining: unknown duration", 2)
+            return
+        end
         -- // Calculations // --
         duration, ep_skip_info = skip_calc(duration,chapter_count)
         local remaining_files = playlist_count - playlist_pos

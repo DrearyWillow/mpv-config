@@ -18,12 +18,15 @@ end
 local function ass2txt(file, incl_time)
     if not file_exists(file) then return io.write("File does not exist") end
     if incl_time == "false" then incl_time = false end
-    txt = file:gsub("%.ass$", "")..".txt"
+    local txt = file:gsub("%.ass$", "")..".txt"
     local out = io.open(txt, 'w')
     for line in io.lines(file) do
+        line = line:gsub("\r$", "")
         if string.match(line, "^Title: ") then line = line.."\n"
         elseif string.match(line, "^Last Style Storage: ") then line = line.."\n\n"
-        elseif string.match(line, "^Dialogue: ") then line = split(line, ",", incl_time):gsub("%b{}",""):gsub("\\N","")
+        elseif string.match(line, "^Dialogue: ") then
+            -- \N and \n are line breaks and \h is a hard space, so keep words apart
+            line = split(line, ",", incl_time):gsub("%b{}",""):gsub("%s*\\[Nn]%s*"," "):gsub("\\h"," ").."\n"
         else line = "" end
         if line ~= nil then out:write(line) end
     end

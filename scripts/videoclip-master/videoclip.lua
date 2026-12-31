@@ -58,6 +58,9 @@ local config = {
 }
 
 mpopt.read_options(config, NAME)
+-- local change: allow ~ in the folder paths
+config.video_folder_path = mp.command_native({ 'expand-path', config.video_folder_path })
+config.audio_folder_path = mp.command_native({ 'expand-path', config.audio_folder_path })
 local main_menu
 local pref_menu
 local encoder
@@ -109,6 +112,15 @@ local function human_readable_time(seconds)
     end
 
     return ret
+end
+
+-- local change: create the output folder if it's missing
+local function ensure_folder(path)
+    local info = utils.file_info(path)
+    if info then
+        return info.is_dir
+    end
+    return h.subprocess({ 'mkdir', '-p', '--', path }).status == 0
 end
 
 local function construct_filename()
@@ -312,6 +324,13 @@ encoder.create_clip = function(clip_type, on_complete)
 
     if not main_menu.timings:validate() then
         h.notify("Wrong timings. Aborting.", "warn", 2)
+        return
+    end
+
+    -- checked before encoding, so the timings aren't lost if the folder can't be used
+    local folder = clip_type == 'video' and config.video_folder_path or config.audio_folder_path
+    if not ensure_folder(folder) then
+        h.notify(string.format("Can't save clips to %s.\nIs the drive mounted?", folder), "error", 5)
         return
     end
 

@@ -5,7 +5,8 @@
 --mp.commandv('run', unpack(cmd)) --this works properly, just wanna have a callback thing
 
 local function callback(success, result, error)
-    if success == true then
+    -- success only means the command was started, so check the exit code too
+    if success and result.status == 0 then
         mp.osd_message("Copied screenshot to clipboard", 1)
     else
         mp.osd_message("Screenshot clipboard failed", 3)
@@ -17,8 +18,12 @@ local function ss2clip(arg)
         --still don't understand why the above return saves this from crumbling, but i'm not arguing
         local file = '/tmp/mpv-screenshot.png'
         local cmd = { 'xclip', '-selection', 'clipboard', '-t', 'image/png', '-i', file }
-        mp.commandv('screenshot-to-file', file, arg)
-        mp.command_native_async({'run', unpack(cmd)}, callback)
+        -- don't copy an old screenshot if taking this one failed
+        if not mp.commandv('screenshot-to-file', file, arg) then
+            mp.osd_message("Screenshot failed", 3)
+            return
+        end
+        mp.command_native_async({ name = "subprocess", playback_only = false, args = cmd }, callback)
     end
 end
 

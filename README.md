@@ -10,7 +10,7 @@ Scripts that came from, or are based on, other people's projects:
 * `persist-properties.lua`: [d87/mpv-persist-properties](https://github.com/d87/mpv-persist-properties)
 * `ss2clip.lua`: based on `clipshot.lua` from [ObserverOfTime/mpv-scripts](https://github.com/ObserverOfTime/mpv-scripts)
 * `sub_export.lua`, `sub_export_clipboard.lua`: based on [kelciour/mpv-scripts](https://github.com/kelciour/mpv-scripts/blob/master/sub-export.lua) and [dyphire/mpv-scripts](https://github.com/dyphire/mpv-scripts/blob/main/sub_export.lua)
-* `videoclip-master`: [Ajatt-Tools/videoclip](https://github.com/Ajatt-Tools/videoclip)
+* `videoclip-master`: [Ajatt-Tools/videoclip](https://github.com/Ajatt-Tools/videoclip) (modified)
 
 Dependencies:
 * `open_folder.lua`, `open_folder_on_quit.lua`, `better_ss.lua`: nemo.
