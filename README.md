@@ -21,8 +21,6 @@ Dependencies:
 * `command_palette.lua`: `extended-menu.lua` in `script-modules`, and mediainfo
 * `videoclip-master`: curl, and xclip or wl-copy
 
-The `utils` directory in scripts should be `.utils`
-
 Quite a few scripts rely on x11, and I'll have to address that when I move to Wayland.
 
 Some scripts are very specific to my directory peculiarities, although I try to make modifiable config options.
