@@ -3,7 +3,7 @@ local utils = require 'mp.utils'
 
 local options = require 'mp.options'
 local o = {
-    sw_coords = dofile('/home/kyler/.config/mpv/scripts/.utils/setwindow_coords.lua'),
+    sw_coords = dofile('/home/willow/.config/mpv/scripts/.utils/setwindow_coords.lua'),
 }
 options.read_options(o)
 
@@ -20,6 +20,7 @@ end ]]
 local utils = require 'mp.utils'
 local msg = require 'mp.msg'
 local options = require 'mp.options'
+local input = require 'mp.input'
 
 
 local function dump_properties()
@@ -28,6 +29,23 @@ local function dump_properties()
     local workdir = mp.get_property_osd("working-directory")
     msg.info("PATH: "..path)
     msg.info("DIR: "..dir)
+    input.get({
+        prompt = "Enter text: ",
+        submit = function(text)
+            msg.info("User entered: " .. text)
+            mp.osd_message("You entered: " .. text, 3)  -- Display for 3 seconds
+            input.terminate()
+        end,
+        opened = function()
+            msg.info("Input prompt opened.")
+        end,
+        closed = function(text, cursor_pos)
+            msg.info("Input prompt closed. Final text: " .. text .. " at cursor position " .. cursor_pos)
+        end,
+        keep_open = false
+        -- default_text = "",
+        -- cursor_position = 1
+    })
     msg.info("PATH_FILENAME: "..path_filename)
     msg.info("WORK_DIR: "..workdir)
     msg.info("Lua Version: ".._VERSION)

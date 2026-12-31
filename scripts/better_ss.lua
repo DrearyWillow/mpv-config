@@ -32,13 +32,14 @@ local o = {
     --never open the specific directory, only open the custom savedir
     fa_always_savedir = false,
     --the position for sww. check documentation ~/.local/bin/sww
-    sww_pos = 'se',
+    --deprecated, now using devilspie2
+    -- sww_pos = 'se',
 
     -- // DIRECTORY // --
     --custom save directory (do NOT include trailing "/") (not used by mpv_default)
-    custom_save_dir = "/home/kyler/Pictures/mpv-scs",
+    custom_save_dir = "/mnt/library/pictures/screenshots/mpv",
     --directory to use for mpv_default (default is "home/<user>/Pictures/mpv")
-    default_save_dir = "/home/kyler/Pictures/mpv-scs/.mpv",
+    default_save_dir = "/mnt/library/pictures/screenshots/mpv/.mpv",
     --table list of (lua regex formatted) valid title indicators
     valid_titles = {"^# %[", "%[DUB%+SUB%]", "%[SUB%]"},
     --table list of (lua regex formatted) invalid titles. not indicators, should be exact folder
@@ -358,7 +359,9 @@ local function construct_filename(arg)
 end
 
 local function open_folder(directory)
-    local cmd = { 'sww', 'nemo "'..directory..'"', o.sww_pos }
+    -- deprecated for devilspie2
+    -- local cmd = { 'sww', 'nemo "'..directory..'"', o.sww_pos }
+    local cmd = { 'nemo', directory }
     mp.command_native({ name = "subprocess", playback_only = false, args = cmd })
 end
 

@@ -1,25 +1,25 @@
 local msg = require 'mp.msg'
 local utils = require 'mp.utils'
 
-function format_search_str(search_str)
+local function format_search_str(search_str)
     if not search_str then return "" end
     return search_str:gsub('%b()', ''):gsub('%b[]', ''):gsub('%d', ''):gsub('[%_]', ' ')
 end
 
-function try_anilist(path, script_dir, final)
+local function try_anilist(path, script_dir, final)
     if not path then msg.info("No path provided to try_anilist.") return false end
-    search_str = format_search_str(path)
+    local search_str = format_search_str(path)
     if not search_str then msg.info("search_str after formatting is null") return false end
     msg.info("SEARCH_STR: "..search_str)
-    local table = {}
-    table.name = "subprocess"
-    table.args = {"python", script_dir.."open-anilist-page.py", search_str}
-    local result, err = mp.command_native(table)
+    local result, err = mp.command_native({
+        name = "subprocess",
+        args = {"/usr/bin/python3", script_dir.."open-anilist-page.py", search_str}
+    })
     if result.status == 0 then
         mp.osd_message("Launched browser", 1)
         return true
     else
-        if final then 
+        if final then
             mp.osd_message("Unable to find Anilist URL.", 3)
         else
             msg.info("AniList query failed. Trying again.")
@@ -28,7 +28,7 @@ function try_anilist(path, script_dir, final)
     end
 end
 
-function anilist_manager(path, script_dir)
+local function anilist_manager(path, script_dir)
     local path_parts = {}
     for part in path:gmatch("[^/]+") do
         table.insert(path_parts, part)
@@ -41,7 +41,7 @@ function anilist_manager(path, script_dir)
         return
     end
     -- try parent directory first, then reverse loop through remaining parts
-    if #path_parts >= 2 then 
+    if #path_parts >= 2 then
         if try_anilist(path_parts[#path_parts - 1], script_dir, false) then return true end
         table.remove(path_parts, #path_parts - 1)
     end
@@ -51,7 +51,7 @@ function anilist_manager(path, script_dir)
     end
 end
 
-function try_woaf(path, script_dir)
+local function try_woaf(path, script_dir)
     local table = {}
     table.name = "subprocess"
     table.args = {'sh', script_dir..'open-woaf.sh', path}
@@ -65,7 +65,7 @@ function try_woaf(path, script_dir)
     end
 end
 
-function open_webpage()
+local function open_webpage()
     local script_dir = debug.getinfo(1).source:match("@?(.*/)")
     local path = mp.get_property('path')
     msg.info("PATH: "..path)
@@ -73,9 +73,6 @@ function open_webpage()
     if not try_woaf(path, script_dir) then
         mp.osd_message("Finding Anilist URL...", 30)
         anilist_manager(path, script_dir)
-        -- if not try_anilist(path_parts[#path_parts - 1], script_dir, false) then -- check parent dir
-        --     try_anilist(path_parts[#path_parts], script_dir, true) -- check filename
-        -- end
     end
 end
 

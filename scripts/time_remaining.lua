@@ -3,7 +3,7 @@ local msg = require 'mp.msg'
 local options = require 'mp.options'
 
 local o = {
-    skipped_chapters = dofile('/home/kyler/.config/mpv/scripts/.utils/chapters_to_skip.lua'),
+    skipped_chapters = dofile('/home/willow/.config/mpv/scripts/.utils/chapters_to_skip.lua'),
     --toggle = true,
 }
 options.read_options(o)
@@ -59,7 +59,9 @@ local function time_remaining(toggle)
         local chapter_count = tonumber(mp.get_property('chapter-list/count'))
         -- // Calculations // --
         duration, ep_skip_info = skip_calc(duration,chapter_count)
-        local seconds = (duration * (playlist_count - playlist_pos - 1)) + time_remaining
+        local remaining_files = playlist_count - playlist_pos
+        local seconds = duration * remaining_files + time_remaining
+        -- local seconds = (duration * (playlist_count - playlist_pos - 1)) + time_remaining
         local speed_seconds = seconds / speed
         local time = format_time(seconds)
         local speed_time = format_time(speed_seconds)

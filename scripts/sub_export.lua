@@ -8,7 +8,7 @@ local o = {
     --mkvextract or ffmpeg
     mode = "ffmpeg",
     ass2txt = true,
-    ass2txt_dir = "/home/kyler/.config/mpv/scripts/.utils/ass2txt.lua",
+    ass2txt_dir = "/home/willow/.config/mpv/scripts/.utils/ass2txt.lua",
     incl_timestamps = true
 }
 
