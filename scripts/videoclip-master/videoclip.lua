@@ -24,7 +24,7 @@ local utils = require('mp.utils')
 local OSD = require('osd_styler')
 local p = require('platform')
 local h = require('helpers')
-local titles = dofile(mp.command_native({ 'expand-path', '~~/scripts/.utils/title.lua' })) -- local change
+local titles = dofile(mp.command_native({ 'expand-path', '~/.config/mpv/scripts/.utils/title.lua' })) -- local change
 
 ------------------------------------------------------------
 -- System-dependent variables

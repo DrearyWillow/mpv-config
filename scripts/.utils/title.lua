@@ -17,7 +17,7 @@ function M.find()
             playback_only = false,
             capture_stdout = true,
             -- guessit is installed for the system python only
-            args = { '/usr/bin/python3', mp.command_native({ 'expand-path', '~~/scripts/.utils/find-title.py' }), path },
+            args = { '/usr/bin/python3', mp.command_native({ 'expand-path', '~/.config/mpv/scripts/.utils/find-title.py' }), path },
         })
         if result.status ~= 0 then return nil end
         local title, season = result.stdout:match('^(.-)\n(.-)\n')

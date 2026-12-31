@@ -8,7 +8,7 @@ local o = {
     --mkvextract or ffmpeg
     mode = "ffmpeg",
     ass2txt = true,
-    ass2txt_dir = "/home/willow/.config/mpv/scripts/.utils/ass2txt.lua",
+    ass2txt_dir = "~/.config/mpv/scripts/.utils/ass2txt.lua",
     incl_timestamps = true
 }
 
@@ -135,7 +135,7 @@ local function export_selected_subtitles()
             end
 
             if o.ass2txt and string.match(subtitles_file, "(.ass)$") then
-                assert(loadfile(o.ass2txt_dir))(subtitles_file,o.incl_timestamps)
+                assert(loadfile(mp.command_native({'expand-path', o.ass2txt_dir})))(subtitles_file,o.incl_timestamps)
             end
 
             break

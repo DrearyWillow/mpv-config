@@ -1,12 +1,6 @@
 
 local msg = require 'mp.msg'
-local options = require 'mp.options'
-
-local o = {
-    skipped_chapters = dofile('/home/willow/.config/mpv/scripts/.utils/chapters_to_skip.lua'),
-    --toggle = true,
-}
-options.read_options(o)
+local is_skipped = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/is_skipped.lua'}))
 
 local on_screen = false
 
@@ -21,31 +15,23 @@ local function format_time(seconds)
 end
 
 local function skip_calc(duration,chapter_count)
-    local end_time
     local skipped_time = 0
+    local still_ahead = 0 -- skips the current episode hasn't reached yet
+    local position = mp.get_property_number('time-pos', 0)
     for i=0,chapter_count-1 do
-        local title = mp.get_property('chapter-list/'..tostring(i)..'/title') or ""
-        for k , skipped in pairs(o.skipped_chapters) do
-            if string.match(title,skipped) then
-                msg.info("Skipped chapter match: "..skipped.." and "..title)
-                if i+1 == chapter_count then end_time = duration
-                else end_time = tonumber(mp.get_property('chapter-list/'..tostring(i+1)..'/time'))
-                end
-                local start_time = tonumber(mp.get_property('chapter-list/'..tostring(i)..'/time'))
-                skipped_time = skipped_time + (end_time - start_time)
-                -- only count a chapter once, even if several patterns match it
-                break
-            end
+        local skipped, from, to = is_skipped(i)
+        if skipped then
+            skipped_time = skipped_time + (to - from)
+            if from > position then still_ahead = still_ahead + (to - from) end
         end
     end
     ep_skip_info = format_time(skipped_time).." ("..(math.floor((skipped_time/duration)*10000)/100).."%)"
     duration = duration - skipped_time
-    return duration, ep_skip_info
+    return duration, ep_skip_info, still_ahead
 end
 
 local function time_remaining(toggle)
     return function()
-        --toggle = o.toggle
         if on_screen == true then 
             mp.commandv("set", "osd-msg1", "")
             msg.info("Turning off OSD...")
@@ -64,7 +50,9 @@ local function time_remaining(toggle)
             return
         end
         -- // Calculations // --
-        duration, ep_skip_info = skip_calc(duration,chapter_count)
+        local still_ahead
+        duration, ep_skip_info, still_ahead = skip_calc(duration,chapter_count)
+        time_remaining = time_remaining - still_ahead
         local remaining_files = playlist_count - playlist_pos
         local seconds = duration * remaining_files + time_remaining
         -- local seconds = (duration * (playlist_count - playlist_pos - 1)) + time_remaining

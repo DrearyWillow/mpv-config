@@ -9,7 +9,7 @@
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 local msg = require 'mp.msg'
-local titles = dofile(mp.command_native({'expand-path', '~~/scripts/.utils/title.lua'}))
+local titles = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/title.lua'}))
 local do_not_open_folder = false
 
 ---- Script Options ----

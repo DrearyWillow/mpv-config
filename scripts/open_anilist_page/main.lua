@@ -1,5 +1,5 @@
 local msg = require 'mp.msg'
-local titles = dofile(mp.command_native({'expand-path', '~~/scripts/.utils/title.lua'}))
+local titles = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/title.lua'}))
 
 local function try_woaf(path, script_dir)
     local table = {}

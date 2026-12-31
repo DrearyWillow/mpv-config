@@ -3,7 +3,7 @@ local utils = require 'mp.utils'
 
 local options = require 'mp.options'
 local o = {
-    sw_coords = dofile('/home/willow/.config/mpv/scripts/.utils/setwindow_coords.lua'),
+    sw_coords = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/setwindow_coords.lua'})),
 }
 options.read_options(o)
 
