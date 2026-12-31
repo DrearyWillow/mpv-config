@@ -1,17 +1,15 @@
 --haven't heavily tested, especially a lot of the newer functionality
 
 --Future Options:
---  +   save to one "title" folder, but have distinct filenames
 --  +   option: if no szn_ep found when only_szn_ep, retry  format_filename (using fb_title parameter somehow?)
 --  +   if two digits besides each other, count as szn_ep (ex. angel beats)
 --  +   keybinding to open screenshot folder
 --  +   folder argument options to open mpv_default
---  +   before iteratively searching through each directory, at least start with a lua regex search on the whole path to see if valid_titles are present
---      can potentially jump specifically to that directory based on number of "/"
 
 local options = require 'mp.options'
 local utils = require 'mp.utils'
 local msg = require 'mp.msg'
+local titles = dofile(mp.command_native({'expand-path', '~~/scripts/.utils/title.lua'}))
 local do_not_open_folder = false
 
 ---- Script Options ----
@@ -40,14 +38,8 @@ local o = {
     custom_save_dir = "/mnt/library/pictures/screenshots/mpv",
     --directory to use for mpv_default (default is "home/<user>/Pictures/mpv")
     default_save_dir = "/mnt/library/pictures/screenshots/mpv/.mpv",
-    --table list of (lua regex formatted) valid title indicators
-    valid_titles = {"^# %[", "%[DUB%+SUB%]", "%[SUB%]"},
-    --table list of (lua regex formatted) invalid titles. not indicators, should be exact folder
-    invalid_titles = {'Anime', 'qBittorrent', 'kyler', 'home', '.etc', '.delay', '.short', 'Completed', 'mnt','# Short'},
 
     -- // TITLE // --
-    --number of containing directories you want to search through for custom title
-    dir_num = 4,
     --delimiter to replace spaces in title. set to "" for blank.
     title_delim = " ",
     --coverts title to uppercase
@@ -136,7 +128,7 @@ local function format_time(seconds)
 end
 
 --replace_str replaces the letters of a filename while maintaining szn_ep
-local function format_filename(filename, replace_str, mode)
+local function format_filename(filename, replace_str)
     local szn_ep = string.match(filename, '[Ss]%d%d?[Ee]%d%d?') or string.match(filename, '[Ee][Pp]%d%d?')
     msg.info("szn_ep set to "..tostring(szn_ep))
     filename = filename:gsub('%b()', ''):gsub('%b[]', ''):gsub('[%-_]', ' '):gsub('[%c%p]', ''):gsub('^(%s*)', ''):gsub('(%s*)$', '')--:gsub('%s+', ' ')
@@ -145,20 +137,12 @@ local function format_filename(filename, replace_str, mode)
         else filename = replace_str
         end
     end
-    if o.only_szn_ep and szn_ep ~= nil and mode ~= "fb_title" then filename = szn_ep end
+    if o.only_szn_ep and szn_ep ~= nil then filename = szn_ep end
     if o.no_szn_ep and szn_ep ~= nil then filename = filename:gsub('%s*[Ss]%d%d?[Ee]%d%d?%s*', '') end
     --removes duplicate spaces, replaces spaces with delimiter, removes spaces at the start, and spaces at the end.
     filename = filename:gsub('%s+', ' '):gsub('^%s', ''):gsub('%s$', '')
     msg.info("format_filename returning "..filename)
     return filename
-end
-
-local function format_valid_dir(save_dir)
-    save_dir = save_dir:gsub("#", ""):gsub('%b[]', ''):gsub('[%-_]', ' '):gsub('[%c%p]', ''):gsub('%s+', ' '):gsub('^%s', ''):gsub('%s$', '')
-    if save_dir == '' or save_dir == nil then
-        uncategorized = true
-    end
-    return save_dir
 end
 
 local function directory_exists(directory,arg)
@@ -174,47 +158,11 @@ local function directory_exists(directory,arg)
     end
 end
 
-local function remove_direct(temp_dir, count)
-    for i=0,count do
-        local direct = string.format("/" .. temp_dir:gsub(".*/", ""))
-        direct = direct:gsub('%(', '%%('):gsub('%)', '%%)'):gsub('%.', '%%.'):gsub('%+', '%%+'):gsub('%-', '%%-'):gsub('%*', '%%*'):gsub('%?', '%%?'):gsub('%[', '%%['):gsub('%^', '%%^'):gsub('%$', '%%$')
-        temp_dir = temp_dir:gsub(direct, "")
-    end
-    temp_title = temp_dir:gsub(".*/", "")
-    return temp_title, invalid
-end
-
-local function validate_title(temp_title)
-    for key, value in ipairs(o.invalid_titles) do if temp_title == value then return false end end
-    --msg.info("INVALID TITLE: "..temp_title)
-    for key, value in ipairs(o.valid_titles) do if string.find(temp_title, value) then return true end end
-    --msg.info("VALIDATE_TITLE success: "..temp_title)
-end
-
 local function set_title_options(title)
     title = title:gsub('%s+', o.title_delim)
     if o.title_upper then title = title:upper() end
     if o.title_lower then title = title:lower() end
     return title
-end
-
-local function get_title()
-    local work_path = mp.get_property('path')
-    local work_dir, path_filename = utils.split_path(work_path)
-    -- remove the trailing '/' in work_dir
-    work_dir = work_dir:sub(1, -2)
-    local count = 0
-    local invalid, temp_title, valid
-    while count < o.dir_num-1 do
-        temp_title = remove_direct(work_dir, count)
-        valid = validate_title(temp_title)
-        if valid == true then temp_title = format_valid_dir(temp_title) end
-        if valid ~= nil then break end
-        count = count + 1
-    end
-    temp_title = set_title_options(temp_title)
-    --msg.info("GET_TITLE returns: "..temp_title)
-    return temp_title, valid
 end
 
 local function file_exists(file)
@@ -304,21 +252,12 @@ local function empty_name(name, context)
     end
 end
 
-local function get_fallback_title()
-    msg.info("get_fallback_title function reached")
-    title = format_filename(mp.get_property("filename/no-ext"), "", "fb_title")
-    title = title:gsub('[%-_%s]*[Ss]%d%d?[Ee]%d%d?[%-_%s]*', ''):gsub('[%-_%s]*[Ee][Pp]%d%d?[%-_%s]*', ''):gsub('%d', '')
-    title = set_title_options(title)
-    msg.info("fallback_title is "..title)
-    return title
-end
-
 local function get_filename(time,arg_append,title)
     local filename
     if o.use_title_as_filename then
-        filename = format_filename(mp.get_property("filename/no-ext"), title, "")
+        filename = format_filename(mp.get_property("filename/no-ext"), title)
     else
-        filename = format_filename(mp.get_property("filename/no-ext"), "", "")
+        filename = format_filename(mp.get_property("filename/no-ext"), "")
     end
     if empty_name(filename, "filename") then return "" end
     filename = filename:gsub('%s+', o.filename_delim) 
@@ -342,11 +281,9 @@ local function construct_filename(arg)
     -- /// ARGUMENT /// --
     local arg_append = o.arg_wrap:sub(1,1) .. arg:sub(1, 1) .. o.arg_wrap:sub(2,2)
     -- /// TITLE /// --
-    local title, valid = get_title()
-    if valid ~= true then
-        title = get_fallback_title()
-        if empty_name(title, "title") then return mpv_default(arg) end
-    end
+    local title = titles.find()
+    if not title then return mpv_default(arg) end
+    title = titles.folder(o.custom_save_dir, set_title_options(title))
     -- /// DIRECTORY /// --
     local directory = o.custom_save_dir .. "/" .. title
     directory_exists(directory,arg)

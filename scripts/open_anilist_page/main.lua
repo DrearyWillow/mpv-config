@@ -1,55 +1,5 @@
 local msg = require 'mp.msg'
-local utils = require 'mp.utils'
-
-local function format_search_str(search_str)
-    if not search_str then return "" end
-    return search_str:gsub('%b()', ''):gsub('%b[]', ''):gsub('%d', ''):gsub('[%_]', ' ')
-end
-
-local function try_anilist(path, script_dir, final)
-    if not path then msg.info("No path provided to try_anilist.") return false end
-    local search_str = format_search_str(path)
-    if not search_str then msg.info("search_str after formatting is null") return false end
-    msg.info("SEARCH_STR: "..search_str)
-    local result, err = mp.command_native({
-        name = "subprocess",
-        args = {"/usr/bin/python3", script_dir.."open-anilist-page.py", search_str}
-    })
-    if result.status == 0 then
-        mp.osd_message("Launched browser", 1)
-        return true
-    else
-        if final then
-            mp.osd_message("Unable to find Anilist URL.", 3)
-        else
-            msg.info("AniList query failed. Trying again.")
-        end
-        return false
-    end
-end
-
-local function anilist_manager(path, script_dir)
-    local path_parts = {}
-    for part in path:gmatch("[^/]+") do
-        table.insert(path_parts, part)
-    end
-    if #path_parts >= 2 then
-        table.remove(path_parts, 1)
-        table.remove(path_parts, 1)
-    else
-        msg.info("Not enough path parts.")
-        return
-    end
-    -- try parent directory first, then reverse loop through remaining parts
-    if #path_parts >= 2 then
-        if try_anilist(path_parts[#path_parts - 1], script_dir, false) then return true end
-        table.remove(path_parts, #path_parts - 1)
-    end
-    for i = #path_parts, 1, -1 do
-        local final = (i == 1)
-        if try_anilist(path_parts[i], script_dir, final) then break end
-    end
-end
+local titles = dofile(mp.command_native({'expand-path', '~~/scripts/.utils/title.lua'}))
 
 local function try_woaf(path, script_dir)
     local table = {}
@@ -65,14 +15,34 @@ local function try_woaf(path, script_dir)
     end
 end
 
+local function open_anilist(script_dir)
+    local title, season = titles.find()
+    if not title then
+        mp.osd_message("Couldn't work out the title", 3)
+        return
+    end
+    if season and season > 1 then title = title .. " " .. season end
+    mp.osd_message("AniList: " .. title, 30)
+    -- takes search words, opens the matching page (or the search page)
+    local result = mp.command_native({
+        name = "subprocess",
+        playback_only = false,
+        args = {"/usr/bin/python3", script_dir.."anilist.py", title}
+    })
+    if result.status == 0 then
+        mp.osd_message("AniList: " .. title, 2)
+    else
+        mp.osd_message("AniList search failed: " .. title, 3)
+    end
+end
+
 local function open_webpage()
     local script_dir = debug.getinfo(1).source:match("@?(.*/)")
     local path = mp.get_property('path')
     msg.info("PATH: "..path)
     mp.osd_message("Finding Audio URL...", 30)
     if not try_woaf(path, script_dir) then
-        mp.osd_message("Finding Anilist URL...", 30)
-        anilist_manager(path, script_dir)
+        open_anilist(script_dir)
     end
 end
 

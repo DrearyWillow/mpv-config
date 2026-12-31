@@ -14,7 +14,8 @@ Scripts that came from, or are based on, other people's projects:
 
 Dependencies:
 * `open_folder.lua`, `open_folder_on_quit.lua`, `better_ss.lua`: nemo.
-* `open_anilist_page`: python3 with requests and guessit, plus mediainfo, jq and xdg-open
+* `open_anilist_page`, `better_ss.lua`, `videoclip-master`: python3 with guessit, to work out the show's title (`.utils/find-title.py`)
+* `open_anilist_page`: python3 with requests, plus mediainfo, jq and xdg-open. Its `anilist.py` also works on its own: `python3 anilist.py some show`
 * `sub_export.lua`: ffmpeg (or mkvextract)
 * `sub_export_clipboard.lua`: xclip, gnome-terminal, and ffmpeg (or mkvextract)
 * `ss2clip.lua`, `subs2clip.lua`: xclip

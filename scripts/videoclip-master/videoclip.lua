@@ -24,6 +24,7 @@ local utils = require('mp.utils')
 local OSD = require('osd_styler')
 local p = require('platform')
 local h = require('helpers')
+local titles = dofile(mp.command_native({ 'expand-path', '~~/scripts/.utils/title.lua' })) -- local change
 
 ------------------------------------------------------------
 -- System-dependent variables
@@ -90,7 +91,7 @@ local function remove_text_in_brackets(str)
 end
 
 local function remove_special_characters(str)
-    return str:gsub('[%-_]', ' '):gsub('[%c%p]', ''):gsub('%s+', ' ')
+    return str:gsub('[%-_]', ' '):gsub('[%c%p]', ''):gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
 end
 
 local function human_readable_time(seconds)
@@ -327,32 +328,39 @@ encoder.create_clip = function(clip_type, on_complete)
         return
     end
 
-    -- checked before encoding, so the timings aren't lost if the folder can't be used
+    -- local change: put the clip in a folder named after the show
     local folder = clip_type == 'video' and config.video_folder_path or config.audio_folder_path
+    local title = titles.find()
+    local show = title and titles.folder(folder, title)
+    if show then
+        folder = utils.join_path(folder, show)
+    end
+
+    -- checked before encoding, so the timings aren't lost if the folder can't be used
     if not ensure_folder(folder) then
         h.notify(string.format("Can't save clips to %s.\nIs the drive mounted?", folder), "error", 5)
         return
     end
 
     local clip_filename = construct_filename()
+    if show then
+        clip_filename = utils.join_path(show, clip_filename)
+    end
     h.notify("Please wait...", "info", 9999)
 
     local args
-    local location
 
     if clip_type == 'video' then
         args = encoder.mkargs_video(clip_filename)
-        location = config.video_folder_path
     else
         args = encoder.mkargs_audio(clip_filename)
-        location = config.audio_folder_path
     end
 
     local process_result = function(_, ret, _)
         if ret.status ~= 0 or string.match(ret.stdout, "could not open") then
-            h.notify(string.format("Error: couldn't create the clip.\nDoes %s exist?", location), "error", 5)
+            h.notify(string.format("Error: couldn't create the clip.\nDoes %s exist?", folder), "error", 5)
         else
-            h.notify(string.format("Clip saved to %s.", location), "info", 2)
+            h.notify(string.format("Clip saved to %s.", folder), "info", 2)
             if on_complete then
                 on_complete(utils.join_path(config.video_folder_path, clip_filename .. config.video_extension))
             end
