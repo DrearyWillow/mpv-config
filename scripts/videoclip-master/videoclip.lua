@@ -271,7 +271,7 @@ encoder.mkargs_video = function(clip_filename)
         table.concat { '--end=', main_menu.timings['end'] },
         table.concat { '--aid=', mp.get_property("aid") }, -- track number
         table.concat { '--mute=', mp.get_property("mute") },
-        table.concat { '--volume=', mp.get_property('volume') },
+        '--volume=100', -- local change: not the player's volume
         table.concat { '--ovcopts-add=b=', config.video_bitrate },
         table.concat { '--oacopts-add=b=', config.audio_bitrate },
         table.concat { '--ovcopts-add=crf=', config.video_quality },
@@ -309,7 +309,7 @@ encoder.mkargs_audio = function(clip_filename)
         table.concat { '--oac=', config.audio_codec },
         table.concat { '--start=', main_menu.timings['start'] },
         table.concat { '--end=', main_menu.timings['end'] },
-        table.concat { '--volume=', mp.get_property('volume') },
+        '--volume=100', -- local change: not the player's volume
         table.concat { '--aid=', mp.get_property("aid") }, -- track number
         table.concat { '--oacopts-add=b=', config.audio_bitrate },
         table.concat { '--ytdl-format=', mp.get_property("ytdl-format") },

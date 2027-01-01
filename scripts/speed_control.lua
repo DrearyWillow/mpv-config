@@ -35,38 +35,3 @@ mp.register_script_message('d-speed', set_speed('add', .5))
 mp.register_script_message('s-speed', set_speed('add', -.5))
 mp.register_script_message('c-speed', set_speed('add', .25))
 mp.register_script_message('x-speed', set_speed('add', -.25))
-
-mp.register_script_message('double-speed', set_speed('multiply', 2))
-mp.register_script_message('half-speed', set_speed('multiply', .5))
-mp.register_script_message('mult-.1-speed', set_speed('multiply', 1.1))
-mp.register_script_message('div-.1-speed', set_speed('multiply', 1/1.1))
-
--- new input.conf
-
--- r script-message-to speed_control r-speed
--- g script-message-to speed_control g-speed
--- h script-message-to speed_control h-speed
--- d script-message-to speed_control d-speed
--- s script-message-to speed_control s-speed
--- c script-message-to speed_control c-speed
--- x script-message-to speed_control x-speed
-
--- Shift+d script-message-to speed_control double-speed
--- Shift+s script-message-to speed_control half-speed
--- Shift+c script-message-to speed_control mult-.1-speed
--- Shift+x script-message-to speed_control div-.1-speed
-
--- old input.conf
-
---r set speed 1
---g set speed 2
---h set speed 3
---d add speed .5
--- s add speed -.5
--- c add speed .25
--- x add speed -.25
-
---Shift+d multiply speed 2
---Shift+s multiply speed 0.5
---Shift+c multiply speed 1.1
---Shift+x multiply speed 1/1.1
