@@ -1,339 +1,102 @@
---haven't heavily tested, especially a lot of the newer functionality
-
---Future Options:
---  +   option: if no szn_ep found when only_szn_ep, retry  format_filename (using fb_title parameter somehow?)
---  +   if two digits besides each other, count as szn_ep (ex. angel beats)
---  +   keybinding to open screenshot folder
---  +   folder argument options to open mpv_default
-
+-- Saves screenshots in a folder per show: <save_dir>/<show>/<filename>
 local options = require 'mp.options'
 local utils = require 'mp.utils'
-local msg = require 'mp.msg'
 local titles = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/title.lua'}))
-local do_not_open_folder = false
 
----- Script Options ----
+-- Change these here or in script-opts/better_ss.conf
 local o = {
-    -- // GENERAL // --
-    --output image filetype
+    save_dir = "/mnt/library/pictures/screenshots/mpv",
     filetype = ".jpg",
-    --enable default mpv behavior
-    restore_mpv_default = false,
-
-    -- // FOLDER ARG // --
-    --the below options only apply to use with the folder argument
-    --if true and there is not an existing directory, makes a new directory and opens to it
-    fa_mkdir = false,
-    --if true and the directory is empty, opens custom save directory (fa_mkdir takes precedence)
-    --if both fa_mkdir and fa_open_savedir are false, no folder will be opened
-    fa_open_savedir = true,
-    --never open the specific directory, only open the custom savedir
-    fa_always_savedir = false,
-    --the position for sww. check documentation ~/.local/bin/sww
-    --deprecated, now using devilspie2
-    -- sww_pos = 'se',
-
-    -- // DIRECTORY // --
-    --custom save directory (do NOT include trailing "/") (not used by mpv_default)
-    custom_save_dir = "/mnt/library/pictures/screenshots/mpv",
-    --directory to use for mpv_default (default is "home/<user>/Pictures/mpv")
-    default_save_dir = "/mnt/library/pictures/screenshots/mpv/.mpv",
-
-    -- // TITLE // --
-    --delimiter to replace spaces in title. set to "" for blank.
-    title_delim = " ",
-    --coverts title to uppercase
-    title_upper = false,
-    --coverts title to lowercase (if both upper and lower are true, lower takes precedence)
-    title_lower = false,
-
-    -- // FILENAME // --
-    -- default filename is 
-    -- /// General /// --
-    --uses the title value as a filename. useful when custom title (ex. from [DUB+SUB])
-    --beware: it will maintain upper/lowercase and non-space delimiters used in title
-    use_title_as_filename = false,
-    --delimiter to replace spaces in filename. set to "" for blank.
-    filename_delim = "",
-    --coverts filename to uppercase
-    filename_upper = false,
-    --coverts filename to lowercase (if both upper and lower are true, lower takes precedence)
-    filename_lower = false,
-
-    -- /// Season & Episode /// --
-    --sets the filename to only season and episode (ex. "S01E02")
-    only_szn_ep = true,
-    --removes season and episode from filename
-    no_szn_ep = false,
-
-    -- /// Count /// --
-    --number of digits to trail for filename numbering (used by custom_filename)
-    --mpv_default will not respect this field
-    count_len = 3,
-    --wrap count between two user inputted characters in filename. leave "" to disable wrap.
-    --mpv_default will not respect this field
-    count_wrap = "[]",
-
-    -- /// Duplicate /// --
-    --if enabled, will append an iterating number to filename to avoid overwriting
-    duplicate_check_enabled = true,
-    --delimiter to be used when duplicate images are found. set to "" for blank.
-    duplicate_delim = " ",
-    --wrap duplicate count between two user inputted characters in filename. leave "" to disable wrap.
-    duplicate_count_wrap = "()",
-
-    -- /// Time /// --
-    --include ms in time formatted filename
-    include_ms = true,
-    --wrap time between two user inputted characters in filename. leave "" to disable wrap.
-    time_wrap = "[]",
-
-    -- /// Argument /// --
-    --wrap arg between two user inputted characters in filename. leave "" to disable wrap.
-    --arg is the first letter of the screenshot mode selected. s is subtitles, v is video, w is window
-    arg_wrap = "[]",
-
-    -- /// Custom Filename /// --
-    --default filename is StrippedVideoFilename[argument]time.jpg or title_arg_time
-    --enable custom custom filenaming
-    cf_opt = true,
-    --custom filename
-    --      options are: time, arg, title, delim, count, str(<string>)
-    --      note: count MUST be at the end to work
-    --      delimiter between elements is "_" (underscore)
-    custom_filename = "title_time_arg",
-    --delim value in o.custom_filename
-    cf_delim = "_",
-
+    -- Put these in any order, with any text around them:
+    --   {episode}  S01E02, or the video's name if it has no episode code
+    --   {name}     the video's name
+    --   {show}     the show's title
+    --   {time}     12m34s567ms
+    --   {type}     s (with subtitles), v (video only) or w (window)
+    filename = "{episode}[{time}][{type}]",
+    -- replaces the spaces in {episode}, {name} and {show}
+    space = "",
+    milliseconds = true,
+    -- added when the file already exists, {n} counts up from 1
+    duplicate = " ({n})",
 }
 options.read_options(o)
-------------------------
+o.save_dir = mp.command_native({'expand-path', o.save_dir})
+if not o.duplicate:find('{n}', 1, true) then o.duplicate = o.duplicate .. '{n}' end
+
+local function fill(pattern, values)
+    return (pattern:gsub('{(%w+)}', values))
+end
 
 local function format_time(seconds)
-    local parts = {}
-    parts.h = math.floor(seconds / 3600)
-    parts.m = math.floor(seconds / 60) % 60
-    parts.s = math.floor(seconds % 60)
-    local ret
-    if o.include_ms == false then
-        ret = string.format("%02dm%02ds", parts.m, parts.s)
-    else
-        parts.ms = math.floor((seconds * 1000) % 1000)
-        ret = string.format("%02dm%02ds%03dms", parts.m, parts.s, parts.ms)
-    end
-    if parts.h > 0 then
-        ret = string.format('%dh%s', parts.h, ret)
-    end
-    return ret
+    local time = string.format('%02dm%02ds', math.floor(seconds / 60) % 60, math.floor(seconds % 60))
+    if o.milliseconds then time = time .. string.format('%03dms', math.floor(seconds * 1000 % 1000)) end
+    if seconds >= 3600 then time = string.format('%dh%s', math.floor(seconds / 3600), time) end
+    return time
 end
 
---replace_str replaces the letters of a filename while maintaining szn_ep
-local function format_filename(filename, replace_str)
-    local szn_ep = string.match(filename, '[Ss]%d%d?[Ee]%d%d?') or string.match(filename, '[Ee][Pp]%d%d?')
-    msg.info("szn_ep set to "..tostring(szn_ep))
-    filename = filename:gsub('%b()', ''):gsub('%b[]', ''):gsub('[%-_]', ' '):gsub('[%c%p]', ''):gsub('^(%s*)', ''):gsub('(%s*)$', '')--:gsub('%s+', ' ')
-    if replace_str ~= "" then
-        if szn_ep ~= nil then filename = replace_str .. szn_ep
-        else filename = replace_str
-        end
-    end
-    if o.only_szn_ep and szn_ep ~= nil then filename = szn_ep end
-    if o.no_szn_ep and szn_ep ~= nil then filename = filename:gsub('%s*[Ss]%d%d?[Ee]%d%d?%s*', '') end
-    --removes duplicate spaces, replaces spaces with delimiter, removes spaces at the start, and spaces at the end.
-    filename = filename:gsub('%s+', ' '):gsub('^%s', ''):gsub('%s$', '')
-    msg.info("format_filename returning "..filename)
-    return filename
+local function spaces(text)
+    return (text:gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', ''):gsub(' ', function() return o.space end))
 end
 
-local function directory_exists(directory,arg)
-    local exists, err = os.rename(directory, directory)
-    if exists == nil then
-        if (arg == 'folder') and not o.fa_mkdir then
-            msg.info("Screenshot directory does not exist: "..directory)
-            mp.osd_message("Screenshot directory does not exist", 2)
-            do_not_open_folder = true
-        else
-            mp.commandv('run', 'mkdir', directory)
-        end
-    end
+-- without punctuation and (...) or [...] tags, unless the name is nothing but tags
+local function clean(name)
+    local function plain(text) return spaces(text:gsub('[%-_%[%]()]', ' '):gsub('[%c%p]', '')) end
+    local untagged = plain(name:gsub('%b()', ''):gsub('%b[]', ''))
+    return untagged ~= '' and untagged or plain(name)
 end
 
-local function set_title_options(title)
-    title = title:gsub('%s+', o.title_delim)
-    if o.title_upper then title = title:upper() end
-    if o.title_lower then title = title:lower() end
-    return title
+local function get_filename(mode, show)
+    local video = mp.get_property('filename/no-ext', '')
+    local name = clean(video)
+    return fill(o.filename, {
+        episode = video:match('[Ss]%d%d?[Ee]%d+') or video:match('[Ee][Pp]%d+') or name,
+        name = name,
+        show = spaces(show or ''),
+        time = format_time(mp.get_property_number('time-pos', 0)),
+        type = mode:sub(1, 1),
+    })
 end
 
-local function file_exists(file)
-    local exists = io.open(file, "r")
-    if exists ~= nil then exists:close() return true
-    else return false
-    end
+-- the show's folder and title, or just save_dir if the title is unknown
+local function get_folder()
+    local title = mp.get_property('path') and titles.find()
+    if not title then return o.save_dir end
+    local show = titles.folder(o.save_dir, title)
+    return utils.join_path(o.save_dir, show), show
 end
 
-local function iterate_filecount(directory,filename_prefix,count_len,delimiter,wrap)
-    msg.info("iterate-filecount function reached")
-    local str_count, add_len, file
-    local count = 0
-    if (count_len < 1) or (count_len > 9) then
-        msg.info("ERROR: " .. count_len .. " digits entered as count_len option. Excluding count.")
-        file = directory .. "/" .. filename_prefix .. o.filetype
-        local filename = filename_prefix .. o.filetype
-        return file, filename
-    end
-    local max_count = ""
-    for loop=1,count_len do
-        max_count = max_count .. "9"
-    end
-    max_count = tonumber(max_count)
-    while true do
-        count = count + 1
-        str_count = tostring(count)
-        add_len = count_len-string.len(str_count)
-        for loop=1,add_len do
-            str_count = "0" .. str_count
-        end
-        str_count = wrap:sub(1,1) .. str_count .. wrap:sub(2,2)
-        file = directory .. "/" .. filename_prefix .. delimiter .. str_count .. o.filetype
-        if file_exists(file)==false then break end
-    end
-    --still on the fence about how i want this to behave. if i want it to just replace max_count img
-    --just add "and count<max_count" as a condition to the above while loop
-    --i could just refuse to screenshot at all if above max_count, but i don't like that option
-    if count > max_count then msg.info("Image count above maximum specified count_len ("..count_len.."). Creating image anyway.") end
-    local no_ext = filename_prefix .. delimiter .. str_count
-    local filename = no_ext .. o.filetype
-    return file, filename, no_ext, str_count
-end
-
-local function custom_filenaming(filename,arg_append,time)
-    local cf_str = ""
-    --msg.info("custom_filenaming function reached")
-    for element in o.custom_filename:gmatch("[^_]+") do
-        if element == "time" then 
-            cf_str = cf_str .. time
-        elseif element == "arg" then
-            cf_str = cf_str .. arg_append
-        elseif element == "title" then
-            cf_str = cf_str .. filename
-        elseif element == "delim" then
-            cf_str = cf_str .. o.cf_delim
-        elseif element:match("str") then
-            cf_str = cf_str .. element:match("%((.-)%)")
-        elseif element == "count" then
-            local file, filename, no_ext, str_count = iterate_filecount(o.custom_save_dir,cf_str,o.count_len,"",o.count_wrap)
-            cf_str = cf_str .. str_count
-        else
-            --cf_str = cf_str .. "fail"
-            msg.info("ERROR in custom_filename [Bad element]: " .. element)
-        end
-    end
-    return cf_str
-end
-
-local function mpv_default(arg)
-    --msg.info("mpv_default function reached")
-    local directory = o.default_save_dir
-    directory_exists(directory,arg)
-    --local filename_prefix = "mpv-shot"
-    local file, filename, no_ext, count = iterate_filecount(directory,"mpv-shot",4,"","")
-    return file, filename, no_ext, directory
-end
-
-local function empty_name(name, context)
-    --msg.info("empty_name function reached with a context of "..context)
-    if name == "" then
-        msg.info("ERROR: Variable '"..context.."' was blank after format_filename. Reverting to default mpv behavior. Consider revising options in better_ss config.")
-        if context == "custom_filename" then  msg.info("HINT: Your custom_filename option may be null.") end
-        return true
-    else
-        return false
-    end
-end
-
-local function get_filename(time,arg_append,title)
-    local filename
-    if o.use_title_as_filename then
-        filename = format_filename(mp.get_property("filename/no-ext"), title)
-    else
-        filename = format_filename(mp.get_property("filename/no-ext"), "")
-    end
-    if empty_name(filename, "filename") then return "" end
-    filename = filename:gsub('%s+', o.filename_delim) 
-    if o.filename_upper then filename = filename:upper() end 
-    if o.filename_lower then filename = filename:lower() end
-    if o.cf_opt == true then 
-        no_ext = custom_filenaming(filename,arg_append,time)
-        if empty_name(filename, "custom-filename") then return "" end
-        filename =  no_ext .. o.filetype
-    else 
-        no_ext = filename .. arg_append .. time
-        filename = no_ext .. o.filetype
-    end
-    return filename, no_ext
-end
-
-local function construct_filename(arg)
-    local no_ext, filename, file, empty, en_file, en_filename, en_no_ext, en_directory
-    -- /// TIME /// --
-    local time = o.time_wrap:sub(1,1) .. format_time(mp.get_property("time-pos")) .. o.time_wrap:sub(2,2)
-    -- /// ARGUMENT /// --
-    local arg_append = o.arg_wrap:sub(1,1) .. arg:sub(1, 1) .. o.arg_wrap:sub(2,2)
-    -- /// TITLE /// --
-    local title = titles.find()
-    if not title then return mpv_default(arg) end
-    title = titles.folder(o.custom_save_dir, set_title_options(title))
-    -- /// DIRECTORY /// --
-    local directory = o.custom_save_dir .. "/" .. title
-    directory_exists(directory,arg)
-    -- /// FILENAME /// --
-    filename, no_ext = get_filename(time,arg_append,title)
-    if filename == "" then return mpv_default(arg) end
-    -- /// OUTPUT /// --
-    file = directory .. "/" .. filename
-    return file, filename, no_ext, directory
-end
-
-local function open_folder(directory)
-    -- deprecated for devilspie2
-    -- local cmd = { 'sww', 'nemo "'..directory..'"', o.sww_pos }
-    local cmd = { 'nemo', directory }
-    mp.command_native({ name = "subprocess", playback_only = false, args = cmd })
-end
-
-local function fa_manager(directory)
-    if (o.fa_always_savedir) then open_folder(o.custom_save_dir)
-    elseif (do_not_open_folder and not o.fa_open_savedir) then return --mp.osd_message("Screenshot directory does not exist", 2)
-    elseif (do_not_open_folder and o.fa_open_savedir) then open_folder(o.custom_save_dir)
-    else open_folder(directory)
-    end
-end
-
-local function btr_ss(arg)
+local function screenshot(mode)
     return function()
-        local file, filename, directory, no_ext
-        if o.restore_mpv_default == true then
-            file, filename, no_ext, directory = mpv_default(arg)
-        else
-            file, filename, no_ext, directory = construct_filename(arg)
+        if not mp.get_property('path') then return end
+        local folder, show = get_folder()
+        if not utils.file_info(folder) then
+            mp.command_native({ name = 'subprocess', playback_only = false, args = {'mkdir', '-p', '--', folder} })
         end
-        if o.duplicate_check_enabled and file_exists(file) then
-            file, filename = iterate_filecount(directory,no_ext,1,o.duplicate_delim,o.duplicate_count_wrap)
+        local base = get_filename(mode, show)
+        local filename, n = base .. o.filetype, 0
+        while utils.file_info(utils.join_path(folder, filename)) do
+            n = n + 1
+            filename = base .. fill(o.duplicate, { n = n }) .. o.filetype
         end
-        if (arg == 'folder') then fa_manager(directory)
+        if mp.commandv('screenshot-to-file', utils.join_path(folder, filename), mode) then
+            mp.osd_message('Screenshot: ' .. filename, 2)
         else
-            mp.osd_message("Screenshot: "..filename, 2)
-            mp.commandv('screenshot-to-file', file, arg)
+            mp.osd_message("Screenshot failed, couldn't save to " .. folder, 4)
         end
     end
 end
 
---mp.add_key_binding('Ctrl+g', 'btr_ss-subs', btr_ss('subtitles'))
---mp.add_key_binding('Ctrl+Shift+g', 'btr_ss-video', btr_ss('video'))
---mp.add_key_binding('Ctrl+Alt+g', 'btr_ss-window', btr_ss('window'))
-mp.register_script_message('btr-ss-subs', btr_ss('subtitles'))
-mp.register_script_message('btr-ss-video', btr_ss('video'))
-mp.register_script_message('btr-ss-window', btr_ss('window'))
-mp.register_script_message('btr-ss-folder', btr_ss('folder'))
+local function open_folder()
+    local folder = get_folder()
+    if not utils.file_info(folder) then
+        mp.osd_message('No screenshots of this show yet', 2)
+        folder = o.save_dir
+    end
+    utils.subprocess_detached({ args = {'nemo', folder} })
+end
 
+mp.register_script_message('btr-ss-subs', screenshot('subtitles'))
+mp.register_script_message('btr-ss-video', screenshot('video'))
+mp.register_script_message('btr-ss-window', screenshot('window'))
+mp.register_script_message('btr-ss-folder', open_folder)
