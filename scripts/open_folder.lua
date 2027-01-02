@@ -3,7 +3,10 @@ local msg = require 'mp.msg'
 local utils = require 'mp.utils'
 
 local function open_folder()
-    local path, path_filename = utils.split_path(mp.get_property('path'))
+    local path = mp.get_property('path')
+    if not path then return end
+    if not path:find('://') then path = utils.join_path(mp.get_property('working-directory', ''), path) end
+    path = utils.split_path(path)
     local cmd
     if string.sub(path,1,4) == "http" then
         cmd = { "xdg-open", path }
