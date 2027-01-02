@@ -19,6 +19,11 @@ local o = {
 options.read_options(o)
 ------------------------
 
+-- as one word for the shell, whatever is in it
+local function quote(text)
+    return "'" .. text:gsub("'", "'\\''") .. "'"
+end
+
 local function copy_subtitles()
 
     local i = 0
@@ -49,10 +54,15 @@ local function copy_subtitles()
 
             local track_lang = mp.get_property(string.format("track-list/%d/lang", i))
             if track_lang ~= nil then
-                subtitles_ext = "." .. track_lang .. subtitles_ext
+                subtitles_ext = "." .. track_lang:gsub("/", "_") .. subtitles_ext
             end
 
             local path = mp.get_property('path')
+            if path:find('://') then
+                mp.osd_message("Can't export subtitles from a stream", 3)
+                return
+            end
+            path = utils.join_path(mp.get_property('working-directory', ''), path)
             local dir, path_filename = utils.split_path(path)
             local filename = mp.get_property("filename/no-ext")
             local subtitles_file = dir .. filename .. subtitles_ext
@@ -66,13 +76,13 @@ local function copy_subtitles()
             local track_index = mp.get_property_number(string.format("track-list/%d/ff-index", i))
             if o.mode == 'ffmpeg' then
                 local index = string.format("0:%d", track_index)
-                cmd = string.format("ffmpeg -y -hide_banner -loglevel error -i '%s' -map '%s' -vn -an -c:s copy '%s'",
-                    path, index, subtitles_file)
+                cmd = string.format("ffmpeg -y -hide_banner -loglevel error -i %s -map '%s' -vn -an -c:s copy %s",
+                    quote(path), index, quote(subtitles_file))
                 msg.info("ffmpeg mode")
             elseif o.mode == 'mkvextract' then
                 local mkve_index = string.format("%d", track_index)
-                cmd = string.format("mkvextract tracks '%s' '%s':'%s'",
-                    path, mkve_index, subtitles_file)
+                cmd = string.format("mkvextract tracks %s '%s':%s",
+                    quote(path), mkve_index, quote(subtitles_file))
                 msg.info("mkvextract mode")
             else
                 msg.info("Incorrectly set mode" .. o.mode)
