@@ -46,9 +46,15 @@ local function clean(name)
     return untagged ~= '' and untagged or plain(name)
 end
 
+-- a file name can only be 255 bytes long, and the time and type need room too
+local function shorten(name)
+    if #name <= 200 then return name end
+    return (name:sub(1, 200):gsub('[\192-\255][\128-\191]*$', ''))
+end
+
 local function get_filename(mode, show)
     local video = mp.get_property('filename/no-ext', '')
-    local name = clean(video)
+    local name = shorten(clean(video))
     return fill(o.filename, {
         episode = video:match('[Ss]%d%d?[Ee]%d+') or video:match('[Ee][Pp]%d+') or name,
         name = name,
