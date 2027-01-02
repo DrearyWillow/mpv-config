@@ -47,7 +47,7 @@ local function load_config(file)
         end
 
         local props = utils.parse_json(jsonString)
-        if props then
+        if type(props) == 'table' then
             return props
         end
     end
@@ -57,12 +57,14 @@ end
 local function save_config(file, properties)
     local serialized_props = utils.format_json(properties)
 
-    local f = io.open(file, 'w+')
-    if f then
-        f:write(serialized_props)
-        f:close()
-    else
-        msg.log("error", string.format("Couldn't open file: %s", file))
+    -- written beside it first, so a full disk doesn't leave it empty
+    local new = file .. '.new'
+    local f = io.open(new, 'w')
+    local written = f and f:write(serialized_props)
+    local closed = f and f:close()
+    if not (written and closed and os.rename(new, file)) then
+        os.remove(new)
+        msg.log("error", string.format("Couldn't write file: %s", file))
     end
 end
 
@@ -88,11 +90,11 @@ local function onInitialLoad()
                 -- print(string.format("%s changed to %s at %s", name, value,  os.time()))
 
                 properties[name] = value
+                got_unsaved_changed = true
 
                 if save_timer then
                     save_timer:kill()
                     save_timer:resume()
-                    got_unsaved_changed = true
                 else
                     save_timer = mp.add_timeout(5, function()
                         save_config(PCONFIG, properties)
