@@ -1,4 +1,5 @@
 local msg = require 'mp.msg'
+local utils = require 'mp.utils'
 local titles = dofile(mp.command_native({'expand-path', '~/.config/mpv/scripts/.utils/title.lua'}))
 
 local function try_woaf(path, script_dir)
@@ -39,6 +40,8 @@ end
 local function open_webpage()
     local script_dir = debug.getinfo(1).source:match("@?(.*/)")
     local path = mp.get_property('path')
+    if not path then return end
+    if not path:find('://') then path = utils.join_path(mp.get_property('working-directory', ''), path) end
     msg.info("PATH: "..path)
     mp.osd_message("Finding Audio URL...", 30)
     if not try_woaf(path, script_dir) then

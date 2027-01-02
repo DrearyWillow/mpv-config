@@ -10,8 +10,8 @@ fi
 url="$(mediainfo --Output=JSON "$file" | jq -r '.media.track[] | select(.extra.Official_audio_file_webpage != null) | .extra.Official_audio_file_webpage' | head -n 1)"
 echo "WOAF URL: $url"
 
-if [ -z "$url" ]; then
-    exit 1
-else
-    xdg-open "$url"
-fi
+# the address comes from the file, so only open websites
+case "$url" in
+    http://*|https://*) xdg-open "$url" ;;
+    *) exit 1 ;;
+esac

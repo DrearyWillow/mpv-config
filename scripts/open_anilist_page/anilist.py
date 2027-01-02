@@ -2,6 +2,7 @@
 
 import sys
 import webbrowser
+from urllib.parse import quote
 
 import requests
 
@@ -35,7 +36,7 @@ def get_anilist_url(name: str) -> str:
     else:
         print(f"API query failed [{response.status_code}]. Defaulting to basic search.")
 
-    return f"https://anilist.co/search/anime?search={name}"
+    return f"https://anilist.co/search/anime?search={quote(name)}"
 
 
 if __name__ == "__main__":
