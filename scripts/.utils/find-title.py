@@ -5,6 +5,7 @@ Looks at the filename first, then each folder above it, and takes the first
 name that says more than "Season 1" or "Extras". No network, no library layout.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -85,7 +86,7 @@ def parse_name(name: str) -> Guess:
         return Guess(None, number)
 
     text = EPISODE_CODE.sub("", title.value)
-    text = THEME_SUFFIX.sub("", text).strip(" .-_")
+    text = " ".join(THEME_SUFFIX.sub("", text).split()).strip(" .-_")
     if is_generic(text):
         return Guess(None, number)
 
@@ -115,7 +116,8 @@ def main() -> None:
     title, season = find_title(sys.argv[1])
     if not title:
         sys.exit(1)
-    print(title, season or "", sep="\n")
+    # as bytes, because a file name may not be valid UTF-8
+    sys.stdout.buffer.write(os.fsencode(f"{title}\n{season or ''}\n"))
 
 
 if __name__ == "__main__":
