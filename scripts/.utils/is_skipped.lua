@@ -36,6 +36,13 @@ local function guess(chapters, duration)
     return opening, ending
 end
 
+local function matches(title, patterns)
+    for _, pattern in ipairs(patterns) do
+        if title:match(pattern) then return true end
+    end
+    return false
+end
+
 -- index counts from 0, like mpv's "chapter" property
 -- returns whether it's skipped, plus its start and end
 return function(index)
@@ -51,11 +58,8 @@ return function(index)
     for _, name in ipairs(mp.get_property_native('user-data/skipchapters', {})) do
         if title == name then return true, from, to end
     end
-    if seconds <= config.max_length then
-        for _, pattern in ipairs(config.patterns) do
-            if title:match(pattern) then return true, from, to end
-        end
-    end
+    if matches(title, config.keep) then return false, from, to end
+    if seconds <= config.max_length and matches(title, config.patterns) then return true, from, to end
     local opening, ending = guess(chapters, duration)
     return i == opening or i == ending, from, to
 end

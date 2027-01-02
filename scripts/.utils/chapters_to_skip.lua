@@ -1,15 +1,22 @@
 
 
+-- Lua patterns. %f[%a] and %f[%A] are the start and end of a word, so that
+-- "OP" and "NCOP1" match but "STOP" doesn't.
 local patterns = {
-    "OP","[Oo]pening", "[Cc]redits",
-    "ED","[Ee]nding", "Closing", "Recap",
-    "[Pp]review", "Next Prev.", "Next", "PV",
-    "[Pp]romo",
+    "%f[%a]N?C?OP%f[%A]", "OPENING", "Opening", "%f[%a]opening", "[Cc]redits",
+    "%f[%a]N?C?ED%f[%A]", "ENDING", "Ending", "%f[%a]ending", "Closing", "Recap",
+    "[Pp]review", "Next%f[%A]", "%f[%a]PV%f[%A]",
+    "[Pp]romo%f[%A]",
     -- "[Ii]ntro",
     --Temporary
     -- "Fin", "FX", "Studio Logo", "Prologue",
     -- "Chapter 01", "Chapter 04", "Chapter 05",
     -- "Chapter 1", "Chapter 2", "Chapter 5", "Chapter 6",
+}
+
+-- Never skipped, even if a pattern above matches. Scenes, not credits.
+local keep = {
+    "[Pp]ost.?[Cc]redits", "[Mm]id.?[Cc]redits", "[Aa]fter.?[Cc]redits",
 }
 
 -- Never skip a listed pattern longer than this (seconds).
@@ -26,4 +33,4 @@ local numbered = {
     episode_max = 1800,
 }
 
-return { patterns = patterns, max_length = max_length, numbered = numbered }
+return { patterns = patterns, keep = keep, max_length = max_length, numbered = numbered }
