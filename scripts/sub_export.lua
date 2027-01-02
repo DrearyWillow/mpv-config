@@ -76,11 +76,17 @@ local function export_selected_subtitles()
 
             -- if the track has a language, append that to the extension
             local track_lang = mp.get_property(string.format("track-list/%d/lang", i))
-            local lang_suffix = track_lang ~= nil and "." .. track_lang or ""
+            local lang_suffix = track_lang ~= nil and "." .. track_lang:gsub("/", "_") or ""
 
             -- get the file path, directory, and name
             -- set the subtitle file to the file directory + file name + extension
             local path = mp.get_property('path')
+            if path:find('://') then
+                mp.osd_message("Can't export subtitles from a stream", 3)
+                return
+            end
+            -- the full path, so that ffmpeg can't read "-name" as an option or "Re:Zero" as a protocol
+            path = utils.join_path(mp.get_property('working-directory', ''), path)
             local dir, path_filename = utils.split_path(path)
             local filename = mp.get_property("filename/no-ext")
             local subtitles_name = unused_name(dir .. filename .. lang_suffix, created_exts)
